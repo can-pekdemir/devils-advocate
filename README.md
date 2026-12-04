@@ -83,7 +83,7 @@ Model: `--model` or `$DEVILS_ADVOCATE_MODEL` (default `claude-sonnet-5-5`). Exit
 - Two agents only know what you tell them. Vague input gets generic arguments; use `--context`.
 - The crisis filter is a keyword backstop plus a model check. It will miss some phrasings and can
   false-positive on, say, a film title. It is not a safety system.
-- Only tested with scripted backends (75 tests); no live-model evaluation yet.
+- Tested with scripted backends and the real SDK against a mock server; no live-model evaluation yet.
 
 ## Development
 

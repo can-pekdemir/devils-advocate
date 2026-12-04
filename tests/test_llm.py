@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from conftest import ScriptedLLM
 
@@ -81,3 +83,41 @@ def test_anthropic_llm_model_from_env(monkeypatch):
     client = _Client()
     AnthropicLLM(client=client).complete("s", "u")
     assert client.messages.kwargs["model"] == "env-model"
+
+
+def test_real_sdk_roundtrip_against_a_mock_server():
+    """Drive the real anthropic SDK (request building, response parsing) with no network."""
+    import anthropic
+
+    try:  # newer SDK releases moved from httpx to httpx2
+        import httpx2 as httpx
+    except ImportError:
+        import httpx
+
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"] = request.url.path
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(
+            200,
+            json={
+                "id": "msg_1",
+                "type": "message",
+                "role": "assistant",
+                "model": "claude-sonnet-5-5",
+                "content": [{"type": "text", "text": "pong"}],
+                "stop_reason": "end_turn",
+                "stop_sequence": None,
+                "usage": {"input_tokens": 1, "output_tokens": 1},
+            },
+        )
+
+    client = anthropic.Anthropic(
+        api_key="test-key", http_client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    assert AnthropicLLM(client=client).complete("be brief", "ping") == "pong"
+    assert seen["path"] == "/v1/messages"
+    assert seen["body"]["system"] == "be brief"
+    assert seen["body"]["messages"] == [{"role": "user", "content": "ping"}]
+    assert seen["body"]["model"] == "claude-sonnet-5-5"
